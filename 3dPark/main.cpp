@@ -25,6 +25,9 @@ glm::vec3 cameraPos = glm::vec3(0.0f, 1.5f, 5.0f);
 glm::vec3 cameraFront = glm::vec3(0.0f, 0.0f, -1.0f);
 glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
+float cameraYaw = -90.0f; // looking toward -Z initially
+
+
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
 
@@ -92,6 +95,10 @@ public:
         glUniform1i(glGetUniformLocation(ID, name.c_str()), value ? 1 : 0);
     }
 
+    void setFloat(const std::string& name, float v) const {
+        glUniform1f(glGetUniformLocation(ID, name.c_str()), v);
+    }
+
 
 private:
     static void checkCompileErrors(unsigned int shader, const std::string& type) {
@@ -121,23 +128,6 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
     glViewport(0, 0, width, height);
 }
 
-//void processInput(GLFWwindow* window) {
-//    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-//        glfwSetWindowShouldClose(window, true);
-//
-//    float cameraSpeed = 3.0f * deltaTime;
-//    glm::vec3 right = glm::normalize(glm::cross(cameraFront, cameraUp));
-//
-//    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) // forward
-//        cameraPos += cameraSpeed * cameraFront;
-//    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) // backward
-//        cameraPos -= cameraSpeed * cameraFront;
-//    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) // left
-//        cameraPos -= right * cameraSpeed;
-//    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) // right
-//        cameraPos += right * cameraSpeed;
-//}
-
 void processInput(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
@@ -153,6 +143,23 @@ void processInput(GLFWwindow* window) {
         cameraPos -= right * cameraSpeed;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) // right
         cameraPos += right * cameraSpeed;
+
+    // === Rotate view with Q / E ===
+    float rotationSpeed = 90.0f * deltaTime; // degrees per second
+
+    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
+        cameraYaw -= rotationSpeed;
+
+    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
+        cameraYaw += rotationSpeed;
+
+    // Update camera front vector from yaw
+    glm::vec3 front;
+    front.x = cos(glm::radians(cameraYaw));
+    front.y = 0.0f; // keep camera level
+    front.z = sin(glm::radians(cameraYaw));
+    cameraFront = glm::normalize(front);
+
 
     // === Kick the ball with SPACE ===
     int spaceState = glfwGetKey(window, GLFW_KEY_SPACE);
@@ -182,88 +189,53 @@ void processInput(GLFWwindow* window) {
 }
 
 
-// === Simple cube VAO/VBO/EBO creation ===
-//void createCube(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO) {
-//    // 8 cube vertices, position only (no normals/UVs for now)
-//    float vertices[] = {
-//        // x, y, z
-//        -0.5f, -0.5f, -0.5f, // 0
-//         0.5f, -0.5f, -0.5f, // 1
-//         0.5f,  0.5f, -0.5f, // 2
-//        -0.5f,  0.5f, -0.5f, // 3
-//        -0.5f, -0.5f,  0.5f, // 4
-//         0.5f, -0.5f,  0.5f, // 5
-//         0.5f,  0.5f,  0.5f, // 6
-//        -0.5f,  0.5f,  0.5f  // 7
-//    };
-//
-//    unsigned int indices[] = {
-//        // back face
-//        0, 1, 2,
-//        2, 3, 0,
-//        // front face
-//        4, 5, 6,
-//        6, 7, 4,
-//        // left face
-//        4, 0, 3,
-//        3, 7, 4,
-//        // right face
-//        1, 5, 6,
-//        6, 2, 1,
-//        // bottom face
-//        4, 5, 1,
-//        1, 0, 4,
-//        // top face
-//        3, 2, 6,
-//        6, 7, 3
-//    };
-//
-//    glGenVertexArrays(1, &VAO);
-//    glGenBuffers(1, &VBO);
-//    glGenBuffers(1, &EBO);
-//
-//    glBindVertexArray(VAO);
-//
-//    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-//    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-//
-//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-//    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-//
-//    // position attribute
-//    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-//    glEnableVertexAttribArray(0);
-//
-//    glBindVertexArray(0);
-//}
 void createCube(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO) {
-    // position + texcoord (8 vertices)
+    // pos (3) + normal (3) + uv (2) = 8 floats per vertex
     float vertices[] = {
-        // x, y, z,   u, v
-        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, // 0
-         0.5f, -0.5f, -0.5f,  1.0f, 0.0f, // 1
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f, // 2
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f, // 3
+        // --- Back face (0,0,-1)
+        -0.5f,-0.5f,-0.5f,  0,0,-1,  0,0,
+         0.5f,-0.5f,-0.5f,  0,0,-1,  1,0,
+         0.5f, 0.5f,-0.5f,  0,0,-1,  1,1,
+        -0.5f, 0.5f,-0.5f,  0,0,-1,  0,1,
 
-        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f, // 4
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f, // 5
-         0.5f,  0.5f,  0.5f,  1.0f, 1.0f, // 6
-        -0.5f,  0.5f,  0.5f,  0.0f, 1.0f  // 7
+        // --- Front face (0,0,1)
+        -0.5f,-0.5f, 0.5f,  0,0, 1,  0,0,
+         0.5f,-0.5f, 0.5f,  0,0, 1,  1,0,
+         0.5f, 0.5f, 0.5f,  0,0, 1,  1,1,
+        -0.5f, 0.5f, 0.5f,  0,0, 1,  0,1,
+
+        // --- Left face (-1,0,0)
+        -0.5f,-0.5f,-0.5f, -1,0,0,  0,0,
+        -0.5f, 0.5f,-0.5f, -1,0,0,  1,0,
+        -0.5f, 0.5f, 0.5f, -1,0,0,  1,1,
+        -0.5f,-0.5f, 0.5f, -1,0,0,  0,1,
+
+        // --- Right face (1,0,0)
+         0.5f,-0.5f,-0.5f,  1,0,0,  0,0,
+         0.5f, 0.5f,-0.5f,  1,0,0,  1,0,
+         0.5f, 0.5f, 0.5f,  1,0,0,  1,1,
+         0.5f,-0.5f, 0.5f,  1,0,0,  0,1,
+
+         // --- Bottom face (0,-1,0)
+         -0.5f,-0.5f,-0.5f,  0,-1,0,  0,0,
+          0.5f,-0.5f,-0.5f,  0,-1,0,  1,0,
+          0.5f,-0.5f, 0.5f,  0,-1,0,  1,1,
+         -0.5f,-0.5f, 0.5f,  0,-1,0,  0,1,
+
+         // --- Top face (0,1,0)
+         -0.5f, 0.5f,-0.5f,  0, 1,0,  0,0,
+          0.5f, 0.5f,-0.5f,  0, 1,0,  1,0,
+          0.5f, 0.5f, 0.5f,  0, 1,0,  1,1,
+         -0.5f, 0.5f, 0.5f,  0, 1,0,  0,1
     };
 
     unsigned int indices[] = {
-        // back
-        0, 1, 2,  2, 3, 0,
-        // front
-        4, 5, 6,  6, 7, 4,
-        // left
-        4, 0, 3,  3, 7, 4,
-        // right
-        1, 5, 6,  6, 2, 1,
-        // bottom
-        4, 5, 1,  1, 0, 4,
-        // top
-        3, 2, 6,  6, 7, 3
+        0,1,2,  2,3,0,        // back
+        4,5,6,  6,7,4,        // front
+        8,9,10, 10,11,8,      // left
+        12,13,14, 14,15,12,   // right
+        16,17,18, 18,19,16,   // bottom
+        20,21,22, 22,23,20    // top
     };
 
     glGenVertexArrays(1, &VAO);
@@ -278,12 +250,17 @@ void createCube(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
-    // position attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+    // position
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
-    // texcoord attribute
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+
+    // normal
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
+
+    // uv
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
 
     glBindVertexArray(0);
 }
@@ -297,63 +274,6 @@ void drawCube(const Shader& shader, unsigned int VAO, const glm::mat4& model) {
 }
 
 // === Sphere mesh ===
-//void createSphere(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO, unsigned int& indexCount) {
-//    const unsigned int X_SEGMENTS = 32;
-//    const unsigned int Y_SEGMENTS = 16;
-//
-//    std::vector<float> vertices;
-//    std::vector<unsigned int> indices;
-//
-//    for (unsigned int y = 0; y <= Y_SEGMENTS; ++y) {
-//        for (unsigned int x = 0; x <= X_SEGMENTS; ++x) {
-//            float xSegment = (float)x / (float)X_SEGMENTS;
-//            float ySegment = (float)y / (float)Y_SEGMENTS;
-//            float xPos = std::cos(xSegment * 2.0f * 3.1415926535f) * std::sin(ySegment * 3.1415926535f);
-//            float yPos = std::cos(ySegment * 3.1415926535f);
-//            float zPos = std::sin(xSegment * 2.0f * 3.1415926535f) * std::sin(ySegment * 3.1415926535f);
-//
-//            vertices.push_back(xPos); // position only
-//            vertices.push_back(yPos);
-//            vertices.push_back(zPos);
-//        }
-//    }
-//
-//    for (unsigned int y = 0; y < Y_SEGMENTS; ++y) {
-//        for (unsigned int x = 0; x < X_SEGMENTS; ++x) {
-//            unsigned int i0 = y * (X_SEGMENTS + 1) + x;
-//            unsigned int i1 = (y + 1) * (X_SEGMENTS + 1) + x;
-//            unsigned int i2 = (y + 1) * (X_SEGMENTS + 1) + x + 1;
-//            unsigned int i3 = y * (X_SEGMENTS + 1) + x + 1;
-//
-//            indices.push_back(i0);
-//            indices.push_back(i1);
-//            indices.push_back(i2);
-//
-//            indices.push_back(i2);
-//            indices.push_back(i3);
-//            indices.push_back(i0);
-//        }
-//    }
-//
-//    indexCount = (unsigned int)indices.size();
-//
-//    glGenVertexArrays(1, &VAO);
-//    glGenBuffers(1, &VBO);
-//    glGenBuffers(1, &EBO);
-//
-//    glBindVertexArray(VAO);
-//
-//    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-//    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-//
-//    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-//    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-//
-//    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-//    glEnableVertexAttribArray(0);
-//
-//    glBindVertexArray(0);
-//}
 void createSphere(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO, unsigned int& indexCount) {
     const unsigned int X_SEGMENTS = 32;
     const unsigned int Y_SEGMENTS = 16;
@@ -368,14 +288,21 @@ void createSphere(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO, unsig
             float xPos = std::cos(xSegment * 2.0f * 3.1415926535f) * std::sin(ySegment * 3.1415926535f);
             float yPos = std::cos(ySegment * 3.1415926535f);
             float zPos = std::sin(xSegment * 2.0f * 3.1415926535f) * std::sin(ySegment * 3.1415926535f);
-
+                        
             // position
             vertices.push_back(xPos);
             vertices.push_back(yPos);
             vertices.push_back(zPos);
-            // texcoord (u, v)
+
+            // normal (sphere normal = normalized position on unit sphere)
+            vertices.push_back(xPos);
+            vertices.push_back(yPos);
+            vertices.push_back(zPos);
+
+            // uv
             vertices.push_back(xSegment);
             vertices.push_back(ySegment);
+
         }
     }
 
@@ -410,12 +337,14 @@ void createSphere(unsigned int& VAO, unsigned int& VBO, unsigned int& EBO, unsig
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
 
-    // position attrib
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
-    // texcoord attrib
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
+
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(6 * sizeof(float)));
+    glEnableVertexAttribArray(2);
 
     glBindVertexArray(0);
 }
@@ -647,6 +576,7 @@ int main() {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         shader.use();
+        shader.setVec3("globalAmbient", glm::vec3(0.25f, 0.28f, 0.55f));
 
         // --- View / Projection ---
         glm::mat4 view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
@@ -820,6 +750,33 @@ int main() {
         modelBall = modelBall * ballRotation; // rolling orientation
         modelBall = glm::scale(modelBall, glm::vec3(ballRadius));
         drawSphere(shader, sphereVAO, sphereIndexCount, modelBall);
+
+		// === LIGHTING ===
+        shader.setVec3("viewPos", cameraPos);
+
+        // Lamp head position (match your lamp head model translate)
+        glm::vec3 lampHeadPos = glm::vec3(1.0f, 1.2f, 0.0f);
+
+        // Spotlight points downward
+        glm::vec3 lampDir = glm::vec3(0.0f, -1.0f, 0.0f);
+
+        shader.setVec3("spot.position", lampHeadPos);
+        shader.setVec3("spot.direction", lampDir);
+
+        // Inner / outer cone angles
+        shader.setFloat("spot.cutOff", glm::cos(glm::radians(12.5f)));
+        shader.setFloat("spot.outerCutOff", glm::cos(glm::radians(17.5f)));
+
+        // Attenuation (tune for your scene scale)
+        shader.setFloat("spot.constant", 1.0f);
+        shader.setFloat("spot.linear", 0.09f);
+        shader.setFloat("spot.quadratic", 0.032f);
+
+        // Yellow light components
+        shader.setVec3("spot.ambient", glm::vec3(0.05f, 0.05f, 0.01f));
+        shader.setVec3("spot.diffuse", glm::vec3(1.00f, 0.95f, 0.40f));
+        shader.setVec3("spot.specular", glm::vec3(1.00f, 1.00f, 0.70f));
+
 
 
         // Swap
