@@ -555,7 +555,7 @@ int main() {
     unsigned int texFloor = loadTexture("floor.jpg");
     unsigned int texWood = loadTexture("wood.jpg");
     unsigned int texMetal = loadTexture("metal.jpg");
-    unsigned int texBall = loadTexture("ball.png");
+    unsigned int texBall = loadTexture("ball.jpg");
     unsigned int texLeaf = loadTexture("leaf.jpg");
     unsigned int texCat = loadTexture("cat.jpg");
 
@@ -741,7 +741,7 @@ int main() {
         drawCube(shader, cubeVAO, model);
 
         // === BALL ===
-        glBindTexture(GL_TEXTURE_3D, texBall);
+        glBindTexture(GL_TEXTURE_2D, texBall);
         shader.setBool("useTexture", true);
         shader.setVec3("color", glm::vec3(1.0f));
         //shader.setVec3("color", glm::vec3(0.9f, 0.1f, 0.1f)); // red ball

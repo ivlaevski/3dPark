@@ -132,12 +132,24 @@
     <ClInclude Include="stb_image.h" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="ball.jpg" />
-    <Image Include="cat.jpg" />
-    <Image Include="floor.jpg" />
-    <Image Include="leaf.jpg" />
-    <Image Include="metal.jpg" />
-    <Image Include="wood.jpg" />
+    <Image Include="ball.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
+    <Image Include="cat.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
+    <Image Include="floor.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
+    <Image Include="leaf.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
+    <Image Include="metal.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
+    <Image Include="wood.jpg">
+      <DeploymentContent>true</DeploymentContent>
+    </Image>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
